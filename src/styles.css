@@ -1,0 +1,375 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #dfe8ef;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: #1d2733;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+}
+
+#scene {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.hud {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  font-size: 14px;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.hud strong {
+  display: block;
+  font-size: 15px;
+}
+
+.daynight {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  right: 12px;
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  color: #1d2733;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.legend {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  font-size: 13px;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.tooltip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.tooltip[hidden] {
+  display: none;
+}
+
+.tooltip strong {
+  display: block;
+  font-size: 14px;
+}
+
+.tooltip-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  font-weight: 600;
+}
+
+/* Apartment card: side panel on wide screens, bottom sheet on phones. */
+.panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(380px, 100%);
+  padding: 16px 18px calc(18px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #fff;
+  box-shadow: -6px 0 24px rgba(0, 0, 0, 0.15);
+  transform: translateX(105%);
+  /* Hide only after the slide-out finishes, so the panel is not focusable while closed. */
+  transition: transform 0.25s ease, visibility 0s linear 0.25s;
+  visibility: hidden;
+}
+
+.panel.open {
+  transform: none;
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.panel-header h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.panel-close {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: #eef2f5;
+  color: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.panel-close:hover {
+  background: #dde4ea;
+}
+
+.panel-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-weight: 600;
+}
+
+.panel-plan {
+  margin: 14px 0;
+  padding: 8px;
+  border-radius: 10px;
+  background: #f5f7f9;
+}
+
+.plan {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.plan-room {
+  fill: #fff;
+  stroke: #9aa7b3;
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.plan-balcony {
+  fill: #e3edf3;
+  stroke: #9aa7b3;
+  stroke-width: 1px;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.plan-outline {
+  fill: none;
+  stroke: #1d2733;
+  stroke-width: 3px;
+  vector-effect: non-scaling-stroke;
+}
+
+.plan-label {
+  fill: #1d2733;
+  text-anchor: middle;
+  font-weight: 600;
+}
+
+.plan-area {
+  fill: #5d6b78;
+  font-weight: 400;
+}
+
+.panel-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 12px;
+  margin: 0;
+  font-size: 15px;
+}
+
+.panel-facts dt {
+  color: #5d6b78;
+}
+
+.panel-facts dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 600;
+}
+
+.panel-footer {
+  margin-top: 18px;
+}
+
+.panel-inquiry {
+  width: 100%;
+  padding: 14px;
+  border: 0;
+  border-radius: 10px;
+  background: #2e9e5b;
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.panel-inquiry:hover {
+  background: #268a4e;
+}
+
+.panel-tour {
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 13px;
+  border: 2px solid #1d2733;
+  border-radius: 10px;
+  background: #fff;
+  color: #1d2733;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.panel-tour:hover {
+  background: #eef2f5;
+}
+
+/* Bar shown during the interior view: title and the way back to the building. */
+.tourbar {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 6px 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tourbar[hidden] {
+  display: none;
+}
+
+.tourbar button {
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #1d2733;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tournav {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  display: flex;
+  gap: 8px;
+  padding: 0 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  justify-content: safe center;
+}
+
+.tournav[hidden] {
+  display: none;
+}
+
+.tournav button {
+  flex: none;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  color: #1d2733;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tournav button.active {
+  background: #1d2733;
+  color: #fff;
+}
+
+.panel-note:empty {
+  display: none;
+}
+
+.panel-note,
+.panel-sold {
+  margin: 10px 0 0;
+  color: #5d6b78;
+  font-size: 14px;
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .panel {
+    top: auto;
+    left: 0;
+    width: 100%;
+    max-height: 75%;
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.15);
+    transform: translateY(105%);
+  }
+
+  .panel.open {
+    transform: none;
+  }
+}
+
+.hud.error {
+  color: #a3171b;
+}
