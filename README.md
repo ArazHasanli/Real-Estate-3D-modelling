@@ -13,6 +13,7 @@ Bütün həndəsə **kodla, bir JSON faylından** (`public/data/project.json`) q
 - [İşə salmaq](#işə-salmaq)
 - [Texnologiyalar](#texnologiyalar)
 - [Qovluq strukturu](#qovluq-strukturu)
+- [Saytda yerləşdirmə (iframe)](#saytda-yerləşdirmə-iframe)
 - [Data modeli: project.json](#data-modeli-projectjson)
 - [Arxitektura](#arxitektura)
 - [Performans (mobil)](#performans-mobil)
@@ -31,7 +32,7 @@ Bütün həndəsə **kodla, bir JSON faylından** (`public/data/project.json`) q
 | 6 | Tur: hotspot-larla otaqdan otağa, hamar kamera keçidləri | ✅ |
 | 7 | Balkon görünüşü real mərtəbə hündürlüyündən, ətraf mühit | ✅ |
 | 8 | İşıq, kölgə, gecə/gündüz, mobil performans | ✅ |
-| 9 | iframe-də yerləşdirmə, "Müraciət et" → mailto | ⏳ növbəti |
+| 9 | iframe-də yerləşdirmə, "Müraciət et" → mailto, ana saytla mesajlaşma | ✅ |
 
 ## İşə salmaq
 
@@ -49,6 +50,78 @@ npm run typecheck    # yalnız TypeScript yoxlaması
 Build nəticəsi (`dist/`) statik fayllardır, backend lazım deyil. `vite.config.ts`-də `base: './'`
 olduğu üçün build istənilən alt-ünvanda və iframe-in içində işləyir.
 
+## Saytda yerləşdirmə (iframe)
+
+`dist/` qovluğunu istənilən statik hostinqə yükləyin: Netlify, GitHub Pages, S3, nginx və s.
+Sonra şirkətin saytına bu kodu əlavə edin:
+
+```html
+<iframe
+  src="https://3d.sizin-sayt.az/index.html"
+  title="3D yaşayış kompleksi"
+  allow="fullscreen"
+  style="width: 100%; height: 640px; border: 0;"
+></iframe>
+```
+
+İşləyən nümunə build-in içindədir: `dist/embed-example.html`. Lokal olaraq `npm run build` və
+`npm run preview` işlədin, sonra http://localhost:4173/embed-example.html ünvanını açın.
+
+### URL parametrləri
+
+| Parametr | Nümunə | Təsir |
+|---|---|---|
+| `apartment` | `index.html?apartment=A-3-02` | Səhifə açılanda həmin mənzilin kartı açılır (birbaşa link) |
+| `project` | `index.html?project=blok-b.json` | `data/` qovluğundan başqa layihə faylını yükləyir. Yalnız sadə fayl adı qəbul edilir; URL və ya yol verilsə, standart `project.json` yüklənir |
+
+### "Müraciət et"
+
+- `project.contact.email` verilibsə, düymə `mailto:` linkidir. Mövzu və mətn avtomatik doldurulur:
+  mənzil, mərtəbə, otaq sayı, sahə, qiymət və alıcı üçün "Adım / Telefon" sətirləri.
+- `mailto:` yalnız cihazda e-poçt proqramı qurulubsa işləyir. Çox kompüterdə (məs. Windows-da
+  qurulmamış yeni Outlook) heç nə baş vermir. Ona görə klikdən sonra panel əlavə yollar göstərir:
+  "Gmail-də yaz" və "Outlook-da yaz" (veb-poçtda hazır məktub açılır), ünvan + "Ünvanı kopyala",
+  "Məktubun mətnini kopyala". Kopyalama iframe-də işləsin deyə ana sayt iframe-ə
+  `allow="clipboard-write"` verməlidir (`embed-example.html`-ə baxın).
+- E-poçt verilməyibsə, düymə yalnız ana sayta `inquiry` mesajı göndərir (aşağıya bax). Şirkət öz
+  formunu və ya CRM-ini bu mesaja bağlaya bilər.
+
+### Ana saytla mesajlaşma (`postMessage`)
+
+iframe-in ana sayta göndərdiyi mesajların hamısında `source: 're3d'` olur:
+
+| `type` | Nə vaxt | Əlavə sahələr |
+|---|---|---|
+| `ready` | Səhnə yüklənəndə | `project` (ad) |
+| `apartmentSelected` | Mənzil kartı açılanda | `apartment` |
+| `inquiry` | "Müraciət et" basılanda | `apartment` |
+
+`apartment` = `{ id, floor, rooms, area, price, currency, status }`. Bunlar yalnız açıq elan
+məlumatlarıdır, buna görə mesajlar `targetOrigin: '*'` ilə göndərilir.
+
+Ana sayt iframe-ə bu əmri göndərə bilər:
+
+```js
+iframe.contentWindow.postMessage({ source: 're3d-host', type: 'openApartment', id: 'A-3-02' }, '*');
+
+window.addEventListener('message', (e) => {
+  if (e.source !== iframe.contentWindow || e.data?.source !== 're3d') return;
+  if (e.data.type === 'inquiry') openMyForm(e.data.apartment.id);
+});
+```
+
+### Hostinq qeydləri
+
+- Build nisbi yollarla qurulur (`base: './'`), ona görə istənilən alt-qovluqda işləyir.
+- Server `X-Frame-Options: DENY` və ya məhdudlaşdırıcı `Content-Security-Policy: frame-ancestors`
+  göndərməməlidir. Əks halda iframe açılmaz.
+- iframe-də `sandbox` istifadə olunursa, ən azı `allow-scripts allow-same-origin` lazımdır.
+  Sandbox-lu iframe-də brauzerlər mailto linkini bloklaya bilər; bu, sınanmayıb. Belə halda
+  `allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation` əlavə edin və ya müraciəti `inquiry`
+  mesajı ilə ana saytda emal edin.
+- **Tam ekran** düyməsi yalnız `allow="fullscreen"` olduqda görünür. iPhone Safari element üçün tam
+  ekranı dəstəkləmir, orada düymə gizlənir.
+
 ## Texnologiyalar
 
 - **Vite 6** + **TypeScript 5** (strict, `noUncheckedIndexedAccess`)
@@ -61,6 +134,7 @@ olduğu üçün build istənilən alt-ünvanda və iframe-in içində işləyir.
 src/
   main.ts              giriş nöqtəsi: JSON-u yükləyir, modulları birləşdirir, UI hadisələri
   types.ts             project.json üçün tiplər + validateProject()
+  embed.ts             iframe: URL parametrləri, postMessage, mailto, tam ekran
   scene/
     setup.ts           renderer, kamera, işıqlar, səma, duman, torpaq, gecə/gündüz, render loop
     geometry.ts        ümumi həndəsə köməkçiləri (extrude, seqment qutusu, birləşdirmə)
@@ -78,6 +152,7 @@ src/
   styles.css
 public/
   data/project.json    layihənin bütün məlumatları
+  embed-example.html   saytda yerləşdirmə nümunəsi (mesaj jurnalı ilə)
   models/              CC0 mebel GLB faylları
 ```
 
@@ -91,7 +166,8 @@ aydın xəta mesajı verir.
 
 ```jsonc
 {
-  "project":   { "name": "Demo Residence", "currency": "AZN" },
+  "project":   { "name": "Demo Residence", "currency": "AZN",
+                 "contact": { "email": "sales@example.com" } },   // ixtiyari; "Müraciət et" üçün
   "building":  { "id": "A", "floors": 5, "floorHeight": 3.0,
                  "footprint": [[0,0],[24,0],[24,14],[0,14]] },
   "apartmentTypes": [ /* aşağıda */ ],
@@ -222,6 +298,7 @@ Yalnız görüntü üçündür (balkon, pəncərələr, orbit). İnteraktiv deyi
 |---|---|
 | **Lazım olanda çəkmək (render on demand).** Boş dayananda 0 draw call gedir. | `setup.ts`: `invalidate()`, `consumeFrame()` |
 | Kölgə xəritəsi yalnız səhnə dəyişəndə yenilənir (`shadowMap.autoUpdate = false`) | `setup.ts`, `invalidate(true)` |
+| İnteryerdə kölgə qutusu mənzilə daraldılır, kölgələr kəskin olur (`focusShadows`) | `setup.ts`, `tour.ts` |
 | Telefonda: pixel ratio ≤ 1,5, kölgə xəritəsi 1024, `PCFShadowMap` | `setup.ts` (`lowPower` = `pointer: coarse`) |
 | Sıx ekranda (DPR ≥ 2) MSAA söndürülür | `setup.ts` |
 | Statik həndəsə material üzrə birləşdirilir, ağaclar `InstancedMesh` ilə çəkilir | `building.ts`, `context.ts`, `interior.ts` |
@@ -257,7 +334,7 @@ konsolda `Model … tapılmadı` yazılır. Belə halda JSON-da adı düzəltmə
 - **Mebel GLB-ləri** hələ yüklənməyib, hazırda qutular göstərilir.
 - **Mətbəxdə pəncərə yoxdur.** Pəncərələr tip səviyyəsində verilir. Mətbəxin xarici divarı isə hər
   mənzildə fərqlidir (bəzi mənzillərdə həmin divar qonşu ilə ortaqdır).
-- **"Müraciət et"** hələ heç nə göndərmir. mailto 9-cu mərhələdə qoşulacaq.
+- **Demo e-poçt** `sales@example.com` yer tutucudur. Real layihədə şirkətin ünvanı yazılmalıdır.
 - **Yoxlama yalnız emulyasiyada edilib.** Hamısı headless Edge-də (kompüter və telefon emulyasiyası)
   sınanıb. Real telefonda performans testi edilməyib.
 - **Əsas bundle** 5-ci mərhələdən sonra ~60 KB böyüyüb. Səbəbi araşdırılmayıb.

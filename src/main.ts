@@ -20,30 +20,51 @@ import { createPanel } from './ui/panel';
 import { createTour } from './scene/tour';
 import { buildContext } from './scene/context';
 import { createTourNav } from './ui/tourNav';
+import {
+  createFullscreenButton,
+  inquiryMail,
+  isEmbedded,
+  listenToHost,
+  notifyHost,
+  readParams,
+  setToolLabel,
+  summarize,
+  type ApartmentSummary,
+} from './embed';
 
-async function loadProject(): Promise<Project> {
+async function loadProject(file: string): Promise<Project> {
   // BASE_URL is './' (see vite.config.ts), so this also works from a sub-path or an iframe.
-  const res = await fetch(`${import.meta.env.BASE_URL}data/project.json`);
-  if (!res.ok) throw new Error(`project.json yüklənmədi (${res.status})`);
+  const res = await fetch(`${import.meta.env.BASE_URL}data/${file}`);
+  if (!res.ok) throw new Error(`${file} yüklənmədi (${res.status})`);
   return validateProject(await res.json());
 }
 
-function addDayNightToggle(ctx: SceneContext): void {
+/** Top-right buttons: fullscreen (where allowed) and day/night. */
+function addToolbar(ctx: SceneContext): void {
   const container = ctx.renderer.domElement.parentElement ?? document.body;
+  const bar = document.createElement('div');
+  bar.className = 'toolbar';
+  const fullscreen = createFullscreenButton(container);
+  if (fullscreen) bar.appendChild(fullscreen);
+  bar.appendChild(dayNightButton(ctx));
+  container.appendChild(bar);
+}
+
+function dayNightButton(ctx: SceneContext): HTMLButtonElement {
   const btn = document.createElement('button');
   btn.type = 'button';
-  btn.className = 'daynight';
+  btn.className = 'toolbtn';
   const render = (): void => {
     // The label says what the button switches to.
-    btn.textContent = ctx.night ? '☀ Gündüz' : '☾ Gecə';
-    btn.setAttribute('aria-label', ctx.night ? 'Gündüz rejiminə keç' : 'Gecə rejiminə keç');
+    if (ctx.night) setToolLabel(btn, '☀', 'Gündüz');
+    else setToolLabel(btn, '☾', 'Gecə');
   };
   btn.addEventListener('click', () => {
     ctx.setNight(!ctx.night);
     render();
   });
   render();
-  container.appendChild(btn);
+  return btn;
 }
 
 /** Project name plus a colour legend with counts per status. */
@@ -70,7 +91,11 @@ function showHud(project: Project): void {
  * Mouse: hover highlights the apartment and shows the tooltip; a click opens its card.
  * Touch: a tap (not a drag) opens the card. Clicking or tapping empty space closes it.
  */
-function wireInteraction(project: Project, ctx: SceneContext, building: BuildingMeshes): void {
+function wireInteraction(
+  project: Project,
+  ctx: SceneContext,
+  building: BuildingMeshes,
+): { openApartment(id: string): void } {
   const canvas = ctx.renderer.domElement;
   const container = canvas.parentElement ?? document.body;
   const status = applyStatusColors(building.apartmentPanels, project.apartments);
@@ -136,10 +161,17 @@ function wireInteraction(project: Project, ctx: SceneContext, building: Building
     );
   };
 
+  const summary = (apt: Apartment): ApartmentSummary =>
+    summarize(project, apt, getApartmentType(project, apt.type));
   const panel = createPanel(container, project, {
     onClose: () => status.setSelected(null),
-    // Real inquiry (mailto) arrives in milestone 9.
-    onInquiry: () => 'Müraciət forması tezliklə əlavə olunacaq.',
+    onOpen: (apt) => notifyHost('apartmentSelected', { apartment: summary(apt) }),
+    inquiryMail: (apt) => inquiryMail(project, summary(apt)),
+    onInquiry: (apt) => {
+      notifyHost('inquiry', { apartment: summary(apt) });
+      // Only shown when the project has no e-mail (with an e-mail the panel shows options).
+      return isEmbedded ? 'Müraciətiniz saytın sahibinə ötürüldü.' : 'Əlaqə ünvanı göstərilməyib.';
+    },
     onTour: startTour,
   });
 
@@ -206,13 +238,29 @@ function wireInteraction(project: Project, ctx: SceneContext, building: Building
   });
   // Any orbit/zoom gesture hides the tooltip.
   ctx.controls.addEventListener('start', clear);
+
+  return {
+    /** Opens a card by id (deep link or host page). Leaves the interior first if needed. */
+    openApartment(id) {
+      const apt = byId.get(id);
+      if (!apt) {
+        console.warn(`Mənzil ${id} tapılmadı`);
+        return;
+      }
+      if (inInterior) exitTour();
+      status.setSelected(apt.id);
+      panel.open(apt);
+      ctx.invalidate();
+    },
+  };
 }
 
 async function main(): Promise<void> {
   const canvas = document.getElementById('scene');
   if (!(canvas instanceof HTMLCanvasElement)) throw new Error('#scene canvas tapılmadı');
 
-  const project = await loadProject();
+  const params = readParams();
+  const project = await loadProject(params.projectFile);
   const ctx = createScene(canvas, project.building);
   const building = buildBuilding(project);
   ctx.scene.add(building.group);
@@ -227,10 +275,14 @@ async function main(): Promise<void> {
     setStatusNight(k);
     context.setNight(k);
   };
-  addDayNightToggle(ctx);
-  wireInteraction(project, ctx, building);
+  addToolbar(ctx);
+  const ui = wireInteraction(project, ctx, building);
   showHud(project);
   startLoop(ctx);
+
+  if (params.apartment) ui.openApartment(params.apartment);
+  listenToHost((id) => ui.openApartment(id));
+  notifyHost('ready', { project: project.project.name });
 }
 
 main().catch((err: unknown) => {

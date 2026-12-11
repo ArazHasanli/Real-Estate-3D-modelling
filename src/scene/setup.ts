@@ -22,6 +22,11 @@ export interface SceneContext {
   readonly lowPower: boolean;
   /** Used by the render loop: true if a frame should be drawn now (consumes one request). */
   consumeFrame(): boolean;
+  /**
+   * Concentrates the shadow map on a small area (e.g. one apartment) for sharp shadows,
+   * or with null goes back to covering the whole neighbourhood.
+   */
+  focusShadows(focus: THREE.Vector3 | null, reach?: number): void;
 }
 
 /** Axis-aligned bounds of the footprint polygon on the x/z plane. */
@@ -152,18 +157,26 @@ export function createScene(canvas: HTMLCanvasElement, building: Building): Scen
 
   // Sun with shadows. The shadow box covers the building and its neighbourhood.
   const shadowReach = radius * 3;
+  const sunDir = new THREE.Vector3(0.6, 1.0, 0.45).normalize();
   const sun = new THREE.DirectionalLight(DAY.sun, DAY.sunIntensity);
-  sun.position.copy(center).add(new THREE.Vector3(0.6, 1.0, 0.45).normalize().multiplyScalar(shadowReach * 1.5));
-  sun.target.position.copy(center);
   sun.castShadow = true;
   sun.shadow.mapSize.setScalar(lowPower ? 1024 : 2048);
   const sc = sun.shadow.camera;
-  sc.left = -shadowReach;
-  sc.right = shadowReach;
-  sc.top = shadowReach;
-  sc.bottom = -shadowReach;
-  sc.near = 1;
-  sc.far = shadowReach * 3.5;
+  const aimShadows = (focus: THREE.Vector3, reach: number): void => {
+    sun.target.position.copy(focus);
+    sun.target.updateMatrixWorld();
+    // Far enough up the sun direction that the whole building height is inside the box.
+    const back = Math.max(reach, height) * 1.5;
+    sun.position.copy(focus).addScaledVector(sunDir, back);
+    sc.left = -reach;
+    sc.right = reach;
+    sc.top = reach;
+    sc.bottom = -reach;
+    sc.near = 0.5;
+    sc.far = back + reach * 2;
+    sc.updateProjectionMatrix();
+  };
+  aimShadows(center, shadowReach);
   // A smaller shadow map has bigger texels and needs more bias against stripes ("acne").
   sun.shadow.bias = lowPower ? -0.001 : -0.0004;
   sun.shadow.normalBias = lowPower ? 0.08 : 0.03;
@@ -212,6 +225,11 @@ export function createScene(canvas: HTMLCanvasElement, building: Building): Scen
     invalidate,
     lowPower,
     onNightProgress: null,
+    focusShadows(focus, reach = radius) {
+      if (focus) aimShadows(focus, reach);
+      else aimShadows(center, shadowReach);
+      invalidate(true);
+    },
     consumeFrame() {
       if (framesToDraw <= 0) return false;
       framesToDraw--;

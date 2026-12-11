@@ -19,6 +19,8 @@ export const APARTMENT_STATUSES: readonly ApartmentStatus[] = ['available', 'res
 export interface ProjectInfo {
   name: string;
   currency: string;
+  /** Where "Müraciət et" sends the buyer. Without it, only the host page is notified. */
+  contact?: { email?: string };
 }
 
 export interface Building {
@@ -132,6 +134,10 @@ export function validateProject(data: unknown): Project {
   const p = data as Project;
 
   if (!p.project?.name) fail('project.name missing');
+  const email = p.project.contact?.email;
+  if (email !== undefined && !/^[^\s@?&]+@[^\s@?&]+\.[^\s@?&]+$/.test(email)) {
+    fail(`project.contact.email is not a valid address: ${email}`);
+  }
   if (!p.building || !(p.building.floors > 0) || !(p.building.floorHeight > 0)) {
     fail('building.floors / building.floorHeight must be positive');
   }

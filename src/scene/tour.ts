@@ -159,8 +159,11 @@ export function createTour(
     });
   };
 
+  /** Portrait screens see less sideways: step back so the whole apartment fits. */
+  const widthFit = (): number => Math.max(1, 0.95 / camera.aspect);
+
   const overviewPose = (v: InteriorView): { pos: THREE.Vector3; target: THREE.Vector3 } => {
-    const r = v.radius;
+    const r = v.radius * widthFit();
     return {
       pos: v.center
         .clone()
@@ -172,7 +175,7 @@ export function createTour(
 
   const overviewControls = (v: InteriorView): ControlsConfig => ({
     minDistance: v.radius * 0.4,
-    maxDistance: v.radius * 4,
+    maxDistance: v.radius * 4 * widthFit(),
     minPolarAngle: 0,
     maxPolarAngle: Math.PI / 2 - 0.05,
     rotateSpeed: 1,
@@ -253,12 +256,13 @@ export function createTour(
   const showInterior = (v: InteriorView): void => {
     v.group.visible = true;
     exterior.visible = false;
-    ctx.invalidate(true);
+    // Whole shadow map on this apartment: sharp sun patches through the windows.
+    ctx.focusShadows(v.center, v.radius * 1.6);
   };
   const showBuilding = (v: InteriorView): void => {
     v.group.visible = false;
     exterior.visible = true;
-    ctx.invalidate(true);
+    ctx.focusShadows(null); // balcony view: shadows across the neighbourhood
   };
   const setCeiling = (v: InteriorView, on: boolean): void => {
     v.ceiling.visible = on;
@@ -307,9 +311,8 @@ export function createTour(
       savedControls = readControls();
     }
     view = v;
-    exterior.visible = false;
     scene.add(v.group);
-    ctx.invalidate(true);
+    showInterior(v);
     await overview();
   };
 
@@ -324,7 +327,7 @@ export function createTour(
     view = null;
     roomIndex = -1;
     exterior.visible = true;
-    ctx.invalidate(true);
+    ctx.focusShadows(null);
     if (savedCamera && savedControls) {
       const cam = savedCamera;
       const cfg = savedControls;

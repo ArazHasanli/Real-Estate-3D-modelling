@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="az">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="data:," />
+    <title>Yerləşdirmə nümunəsi</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 24px;
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        color: #1d2733;
+        background: #f4f6f8;
+      }
+      main {
+        max-width: 1100px;
+        margin: 0 auto;
+      }
+      .viewer {
+        display: block;
+        width: 100%;
+        height: min(70vh, 640px);
+        border: 0;
+        border-radius: 12px;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
+        background: #dfe8ef;
+      }
+      .controls {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin: 16px 0;
+      }
+      pre {
+        min-height: 80px;
+        max-height: 220px;
+        overflow: auto;
+        padding: 12px;
+        border-radius: 8px;
+        background: #1d2733;
+        color: #d8e3ec;
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Tikinti şirkətinin saytı (nümunə)</h1>
+      <p>3D görüntü aşağıda <code>&lt;iframe&gt;</code> ilə yerləşdirilib.</p>
+
+      <!-- Bu sətir şirkətin saytına əlavə olunur. allow="fullscreen" tam ekran düyməsi üçündür. -->
+      <iframe
+        class="viewer"
+        id="viewer"
+        src="./index.html"
+        title="3D yaşayış kompleksi"
+        allow="fullscreen; clipboard-write"
+        loading="lazy"
+      ></iframe>
+
+      <div class="controls">
+        <label for="apt">Mənzili aç:</label>
+        <input id="apt" value="A-3-02" size="10" />
+        <button id="open" type="button">Aç</button>
+      </div>
+
+      <h2>iframe-dən gələn mesajlar</h2>
+      <pre id="log"></pre>
+    </main>
+
+    <script>
+      const viewer = document.getElementById('viewer');
+      const log = document.getElementById('log');
+
+      // Messages from the 3D viewer: ready, apartmentSelected, inquiry.
+      window.addEventListener('message', (e) => {
+        if (e.source !== viewer.contentWindow || e.data?.source !== 're3d') return;
+        log.textContent += JSON.stringify(e.data) + '\n';
+        log.scrollTop = log.scrollHeight;
+        // Real site: on 'inquiry', open your own form / send to CRM with e.data.apartment.id.
+      });
+
+      // Command to the viewer: open an apartment's card.
+      document.getElementById('open').addEventListener('click', () => {
+        const id = document.getElementById('apt').value.trim();
+        viewer.contentWindow.postMessage({ source: 're3d-host', type: 'openApartment', id }, '*');
+      });
+    </script>
+  </body>
+</html>

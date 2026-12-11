@@ -1,5 +1,5 @@
 {
-  "project": { "name": "Demo Residence", "currency": "AZN" },
+  "project": { "name": "Demo Residence", "currency": "AZN", "contact": { "email": "sales@example.com" } },
   "building": {
     "id": "A",
     "floors": 5,
